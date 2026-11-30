@@ -153,9 +153,10 @@ jobs:
           # Simpan changelog hasil generate dari main sebelum pindah ke basis dev
           cp CHANGELOG.md /tmp/RELEASE_CHANGELOG.md
           rm -f RELEASE_NOTES.md
+          git checkout -- CHANGELOG.md 2>/dev/null || rm -f CHANGELOG.md
 
           git fetch origin dev
-          git checkout -B "$SYNC_BRANCH" origin/dev
+          git checkout -f -B "$SYNC_BRANCH" origin/dev
 
           cp /tmp/RELEASE_CHANGELOG.md CHANGELOG.md
           npm version --no-git-tag-version --allow-same-version "$SEMVER" >/dev/null

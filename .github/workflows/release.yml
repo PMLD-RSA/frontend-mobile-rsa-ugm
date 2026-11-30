@@ -113,7 +113,7 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           git cliff --tag "$VERSION" --output CHANGELOG.md --verbose
-          git cliff --tag "$VERSION" --latest --strip header --output RELEASE_NOTES.md
+          git cliff --unreleased --tag "$VERSION" --strip header --output RELEASE_NOTES.md
 
           echo "### Release Summary (${VERSION})" >> "$GITHUB_STEP_SUMMARY"
           cat RELEASE_NOTES.md >> "$GITHUB_STEP_SUMMARY"

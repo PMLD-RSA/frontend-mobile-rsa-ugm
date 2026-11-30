@@ -229,14 +229,45 @@ npx expo export --no-bytecode
 
 ---
 
+### 8. Rilis APK Android (GitHub Actions Otomatis & EAS Build)
+Setiap merge ke branch `main`, workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) akan otomatis menentukan versi SemVer (`git-cliff`), membuat tag & GitHub Release, membuka Sync PR ke `dev`, serta membangun dan melampirkan file **`SI-POTA-vX.Y.Z.apk`** + **`SHA256SUMS.txt`**.
+
+1. **Generate Signing Keystore (cukup 1x, simpan di luar repo Git):**
+   ```bash
+   keytool -genkeypair -v -storetype PKCS12 -keystore si-pota-release.keystore -alias sipota -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   Konversi ke Base64 (PowerShell):
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("si-pota-release.keystore")) | Set-Clipboard
+   ```
+2. **Daftarkan 4 GitHub Secrets** (*Settings → Secrets and variables → Actions → Secrets*):
+   * `ANDROID_KEYSTORE_BASE64`: hasil Base64 file `si-pota-release.keystore`
+   * `ANDROID_KEYSTORE_PASSWORD`: password keystore
+   * `ANDROID_KEY_ALIAS`: alias kunci (mis. `sipota`)
+   * `ANDROID_KEY_PASSWORD`: password key (samakan dengan password keystore untuk PKCS12)
+   *(Jika Secrets belum diisi, workflow tetap berjalan memakai debug keystore dengan nama `-debugsigned.apk` dan peringatan di ringkasan CI.)*
+3. **Override URL VPS via GitHub Variables (Opsional)** (*tab Variables*):
+   * `EXPO_PUBLIC_BFF_URL` (default: `http://10.33.102.140`)
+   * `EXPO_PUBLIC_WS_URL` (default: `ws://10.33.102.140:8000/ws`)
+4. **Uji Coba CI Tanpa Rilis Tag:** jalankan workflow `Release — Auto Version, Changelog & GitHub Release` secara manual via **Run workflow (`workflow_dispatch`)** dengan **`dry_run: true`** — APK tetap dibangun dan tersedia di **Actions Artifacts**.
+5. **Alternatif Build Cepat via Expo EAS Cloud (`eas.json`):**
+   ```bash
+   npx eas login
+   npx eas init   # cukup sekali untuk mengisi extra.eas.projectId
+   npx eas build --platform android --profile preview
+   ```
+
+---
+
 ## 📁 Struktur Direktori Repositori
 
 ```text
 frontend-mobile-rsa-ugm/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                # Single-Pipeline CI GitHub Actions (typecheck, test:ci, expo-doctor, export)
-├── __tests__/                    # 11 Jest suites (58 tests): store, env, tankMetrics, signal, auditLog, user
+│       ├── ci.yml                # Single-Pipeline CI GitHub Actions (typecheck, test:ci, expo-doctor, export)
+│       └── release.yml           # Auto SemVer, changelog, GitHub Release & build APK Android
+├── __tests__/                    # 12 Jest suites (66 tests): store, socket, env, metrics, signal, auditLog, user
 ├── .expo/                        # Cache dan metadata bundler Expo
 ├── assets/                       # Lambang UGM (`ugm-logo.png`), ikon aplikasi, splash, & favicon
 ├── docs/                         # Acuan spesifikasi kebutuhan teknis (identik dengan Documentation Repo)
@@ -255,6 +286,7 @@ frontend-mobile-rsa-ugm/
 ├── .env.example                  # Template panduan konfigurasi variabel lingkungan
 ├── app.json                      # Konfigurasi Expo & manifest aplikasi (CNG)
 ├── App.tsx                       # Root container, SafeAreaProvider, ScreenTransition, & Android BackHandler
+├── eas.json                      # Profil build Expo EAS APK (development, preview, production)
 ├── index.ts                      # Entrypoint Expo registerRootComponent
 ├── jest.config.js                # Konfigurasi Jest test runner untuk TypeScript
 ├── package.json                  # Dependensi proyek (Expo SDK 58, React 19, RN 0.88.1, Jest)

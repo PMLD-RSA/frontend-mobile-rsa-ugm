@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAlertStore } from '../stores/alertStore';
 import { useAuthStore } from '../stores/authStore';
+import { useDeviceStore } from '../stores/deviceStore';
 import { useTankStore } from '../stores/tankStore';
 import { connectAlertSocket } from '../services/alertSocket';
 import { COLORS, MOTION } from '../theme/tokens';
@@ -17,6 +18,10 @@ export const EmergencyAlertBanner: React.FC = () => {
   const markAlertResolved = useAlertStore((state) => state.markAlertResolved);
   const updateLevel = useTankStore((state) => state.updateLevel);
   const updateNodeStatus = useTankStore((state) => state.updateNodeStatus);
+  const setTankActiveAlert = useTankStore((state) => state.setTankActiveAlert);
+  const updateDeviceNodeStatus = useDeviceStore((state) => state.updateNodeStatus);
+  const updateGatewayStatus = useDeviceStore((state) => state.updateGatewayStatus);
+  const updateNodeReading = useDeviceStore((state) => state.updateNodeReading);
   const [dismissedAlertId, setDismissedAlertId] = useState<number | null>(null);
   const enterAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
 
@@ -25,22 +30,47 @@ export const EmergencyAlertBanner: React.FC = () => {
       token,
       onAlert: (alert: Alert) => {
         addAlert(alert);
+        if (alert.tankId) {
+          setTankActiveAlert(alert.tankId, alert);
+        }
         if (alert.level === 'CRITICAL' && alert.status === 'active') {
           setDismissedAlertId(null);
           Vibration.vibrate([0, 250, 150, 250]);
         }
       },
-      onResolved: markAlertResolved,
+      onResolved: (alertId, tankId) => {
+        markAlertResolved(alertId);
+        if (tankId) {
+          setTankActiveAlert(tankId, null);
+        }
+      },
       onLevelUpdate: (update) => {
         updateLevel(update.tankId, update.levelPercent, update.volumeLiters, {
+          sensorNodeId: update.sensorNodeId,
           distanceCm: update.distanceCm,
           rssi: update.rssi,
+          isBuffered: update.isBuffered,
           recordedAt: update.recordedAt,
         });
+        updateNodeReading(update);
       },
-      onNodeStatus: updateNodeStatus,
+      onNodeStatus: (update) => {
+        updateNodeStatus(update);
+        updateDeviceNodeStatus(update);
+      },
+      onGatewayStatus: updateGatewayStatus,
     });
-  }, [token, addAlert, markAlertResolved, updateLevel, updateNodeStatus]);
+  }, [
+    token,
+    addAlert,
+    markAlertResolved,
+    updateLevel,
+    updateNodeStatus,
+    setTankActiveAlert,
+    updateDeviceNodeStatus,
+    updateGatewayStatus,
+    updateNodeReading,
+  ]);
 
   const criticalAlert = useMemo(
     () =>

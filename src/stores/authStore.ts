@@ -1,9 +1,49 @@
 import { create } from 'zustand';
 import axios from 'axios';
-import { User, ApiResponse } from '../types';
+import { User, UserRole, ApiResponse } from '../types';
 import { ENV } from '../config/env';
 import { saveAuthToken, getAuthToken, removeAuthToken } from '../services/secureStore';
 import { setUnauthorizedHandler } from '../services/api';
+
+const VALID_ROLES: ReadonlyArray<UserRole> = ['admin', 'operator', 'viewer'];
+
+function decodeBase64Url(input: string): string {
+  const normalized = input.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+  if (typeof atob === 'function') {
+    return atob(padded);
+  }
+  return Buffer.from(padded, 'base64').toString('utf8');
+}
+
+export function decodeOfflineUserFromJwt(token: string): User {
+  const fallback: User = {
+    id: 'local-session',
+    username: 'pengguna',
+    role: 'viewer',
+    isActive: true,
+  };
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2 || !parts[1]) return fallback;
+    const payload = JSON.parse(decodeBase64Url(parts[1])) as Record<string, unknown>;
+    const roleCandidate = typeof payload.role === 'string' ? payload.role : '';
+    const role: UserRole = VALID_ROLES.includes(roleCandidate as UserRole)
+      ? (roleCandidate as UserRole)
+      : 'viewer';
+    return {
+      id: typeof payload.id === 'string' && payload.id ? payload.id : fallback.id,
+      username:
+        typeof payload.username === 'string' && payload.username
+          ? payload.username
+          : fallback.username,
+      role,
+      isActive: true,
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 interface AuthState {
   user: User | null;
@@ -66,18 +106,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       // Jika BFF tidak dapat dijangkau (offline/timeout) namun token tersimpan di SecureStore,
-      // kita tetap izinkan sesi lokal aktif dengan profil fallback
+      // pulihkan profil minimal dari JWT payload (fallback aman viewer jika gagal decode)
       const savedToken = await getAuthToken();
       if (savedToken) {
         set({
           token: savedToken,
           isAuthenticated: true,
-          user: get().user || {
-            id: 'local-session',
-            username: 'admin',
-            role: 'admin',
-            isActive: true,
-          },
+          user: get().user || decodeOfflineUserFromJwt(savedToken),
         });
         return true;
       }
@@ -143,6 +178,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
 // Hubungkan interceptor 401 di api.ts agar otomatis reset sesi ke LoginScreen
 setUnauthorizedHandler(() => {
+  void removeAuthToken();
   useAuthStore.setState({
     user: null,
     token: null,

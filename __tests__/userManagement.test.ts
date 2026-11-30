@@ -6,11 +6,11 @@ import {
 
 describe('userManagement Utility Suite', () => {
   describe('generateTempPassword', () => {
-    it('generates a password starting with RSA- and ending with !', () => {
+    it('generates a password starting with SV- and ending with !', () => {
       const pwd = generateTempPassword();
-      expect(pwd.startsWith('RSA-')).toBe(true);
+      expect(pwd.startsWith('SV-')).toBe(true);
       expect(pwd.endsWith('!')).toBe(true);
-      expect(pwd.length).toBe(9); // RSA- (4) + 4 chars + ! (1) = 9
+      expect(pwd.length).toBe(8); // SV- (3) + 4 chars + ! (1) = 8
     });
 
     it('generates unique passwords across multiple calls', () => {

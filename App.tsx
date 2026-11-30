@@ -16,7 +16,9 @@ import { ReportsScreen } from './src/screens/ReportsScreen';
 import { AuditLogsScreen } from './src/screens/AuditLogsScreen';
 import { DevicesScreen } from './src/screens/DevicesScreen';
 import { UsersScreen } from './src/screens/UsersScreen';
+import { useAlertStore } from './src/stores/alertStore';
 import { useAuthStore } from './src/stores/authStore';
+import { resetSessionStores } from './src/stores/sessionReset';
 import { useTankStore } from './src/stores/tankStore';
 import { COLORS } from './src/theme/tokens';
 import { ScreenId } from './src/types';
@@ -34,24 +36,61 @@ const SCREEN_TITLES: Record<ScreenId, { title: string; subtitle: string }> = {
 type AppStage = 'login' | 'dashboard';
 
 export default function App() {
-  const [showSplash, setShowSplash] = useState(true);
+  const [splashDone, setSplashDone] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [stage, setStage] = useState<AppStage>('login');
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [currentScreen, setCurrentScreen] = useState<ScreenId>('dashboard');
 
+  const user = useAuthStore((state) => state.user);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const logout = useAuthStore((state) => state.logout);
 
   // Opacity untuk Dashboard (0 = tersembunyi di balik login, 1 = tampil penuh di atas login)
   const dashboardFadeAnim = useRef(new Animated.Value(0)).current;
+  const showSplash = !(splashDone && authReady);
+
+  useEffect(() => {
+    let cancelled = false;
+    useAuthStore
+      .getState()
+      .initAuth()
+      .then((authenticated) => {
+        if (cancelled) return;
+        if (authenticated) {
+          setCurrentScreen('dashboard');
+          setStage('dashboard');
+          dashboardFadeAnim.setValue(1);
+          void useTankStore.getState().fetchTanks();
+          void useAlertStore.getState().fetchAlerts();
+        } else {
+          setStage('login');
+          dashboardFadeAnim.setValue(0);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setAuthReady(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dashboardFadeAnim]);
 
   const handleSplashFinish = useCallback(() => {
-    setShowSplash(false);
+    setSplashDone(true);
   }, []);
 
   const handleLoginSuccess = useCallback(() => {
-    useTankStore.getState().fetchTanks();
+    setIsDrawerOpen(false);
+    setIsProfileOpen(false);
+    setCurrentScreen('dashboard');
+    resetSessionStores();
+    void useTankStore.getState().fetchTanks();
+    void useAlertStore.getState().fetchAlerts();
 
     setIsTransitioning(true);
     setStage('dashboard');
@@ -70,8 +109,10 @@ export default function App() {
   const handleLogout = useCallback(async () => {
     setIsDrawerOpen(false);
     setIsProfileOpen(false);
+    setCurrentScreen('dashboard');
     setIsTransitioning(true);
     await logout();
+    resetSessionStores();
 
     Animated.timing(dashboardFadeAnim, {
       toValue: 0,
@@ -85,6 +126,25 @@ export default function App() {
       }
     });
   }, [dashboardFadeAnim, logout]);
+
+  // Kembalikan ke Login secara otomatis bila sesi diputus oleh interceptor 401
+  useEffect(() => {
+    if (authReady && stage === 'dashboard' && !isAuthenticated && !isTransitioning) {
+      setIsDrawerOpen(false);
+      setIsProfileOpen(false);
+      setCurrentScreen('dashboard');
+      resetSessionStores();
+      dashboardFadeAnim.setValue(0);
+      setStage('login');
+    }
+  }, [authReady, stage, isAuthenticated, isTransitioning, dashboardFadeAnim]);
+
+  // Pengaman RBAC: pastikan akun non-admin tidak tertahan di halaman khusus Admin
+  useEffect(() => {
+    if ((currentScreen === 'logs' || currentScreen === 'users') && user && user.role !== 'admin') {
+      setCurrentScreen('dashboard');
+    }
+  }, [currentScreen, user]);
 
   const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);

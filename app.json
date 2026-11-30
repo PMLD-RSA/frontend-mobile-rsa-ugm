@@ -2,7 +2,7 @@
   "expo": {
     "name": "SI-POTA Mobile",
     "slug": "si-pota-mobile",
-    "version": "1.1.0",
+    "version": "1.1.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "id.ac.ugm.sv.sipota",
-      "versionCode": 10100,
+      "versionCode": 10102,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

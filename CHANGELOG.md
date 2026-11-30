@@ -6,6 +6,21 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan
 penomoran versi mengikuti [SemVer](https://semver.org/lang/id/).
 
 ---
+## [1.1.2] — 2026-11-30
+
+
+### 🛠️ Perbaikan Bug
+
+- **release:** Clean generated CHANGELOG.md before switching to dev sync branch
+## [1.1.1] — 2026-11-30
+
+
+### 🛠️ Perbaikan Bug
+
+- **assets:** Replace default Expo app icons, favicon, and native splash with UGM logo
+- **login:** Prevent Android keyboard from covering password input
+- **splash:** Configure expo-splash-screen plugin with UGM logo and navy background
+- **login:** Use ComponentRef types for ScrollView and TextInput refs
 ## [1.1.0] — 2026-11-30
 
 

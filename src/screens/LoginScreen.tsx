@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -27,8 +27,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [focusedField, setFocusedField] = useState<'username' | 'password' | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const scrollViewRef = useRef<ScrollView>(null);
-  const passwordInputRef = useRef<TextInput>(null);
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const { login, isLoading, error, clearError } = useAuthStore();
 

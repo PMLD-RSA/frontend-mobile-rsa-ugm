@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -27,7 +27,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [focusedField, setFocusedField] = useState<'username' | 'password' | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+
   const { login, isLoading, error, clearError } = useAuthStore();
+
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      if (focusedField === 'password') {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }
+    });
+    return () => subscription.remove();
+  }, [focusedField]);
 
   const handleLogin = async () => {
     Keyboard.dismiss();
@@ -55,11 +67,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   return (
     <KeyboardAvoidingView
       style={styles.keyboardContainer}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
+        ref={scrollViewRef}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.animatedWrapper}>
@@ -124,6 +138,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => passwordInputRef.current?.focus()}
                 />
               </View>
             </View>
@@ -143,12 +159,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   color={focusedField === 'password' ? COLORS.primarySoft : COLORS.textMuted}
                 />
                 <TextInput
+                  ref={passwordInputRef}
                   style={styles.textInput}
                   placeholder="Masukkan kata sandi"
                   placeholderTextColor="#94a3b8"
                   secureTextEntry={!showPassword}
                   value={password}
-                  onFocus={() => setFocusedField('password')}
+                  onFocus={() => {
+                    setFocusedField('password');
+                    setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 150);
+                  }}
                   onBlur={() => setFocusedField(null)}
                   onChangeText={(text) => {
                     clearError();
@@ -301,7 +321,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 36,
+    paddingTop: 36,
+    paddingBottom: 48,
   },
   animatedWrapper: {
     width: '100%',

@@ -1,5 +1,5 @@
 /**
- * Design Tokens Resmi SI-POTA RSA UGM (Mobile)
+ * Design Tokens Resmi SI-POTA SV UGM (Mobile)
  * Diselaraskan 100% dengan palet Figma Frontend Web (frontend-web-rsa-ugm).
  */
 export const COLORS = {
@@ -8,7 +8,7 @@ export const COLORS = {
   primaryDark: '#072e44',   // Hover / Pressed Navy
   primarySoft: '#0077b6',   // Accent / Link Blue
   heading: '#05004e',       // Page Heading Navy (Web Figma)
-  accent: '#fecb28',        // RSA Yellow CTA / Badge
+  accent: '#fecb28',        // SV UGM Yellow CTA / Badge
   accentBright: '#ffcc00',  // Active Sidebar Icon Yellow
 
   // Surfaces & Borders

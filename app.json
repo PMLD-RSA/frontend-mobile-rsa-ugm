@@ -8,10 +8,11 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "id.ac.ugm.rsa.sipota"
+      "bundleIdentifier": "id.ac.ugm.sv.sipota"
     },
     "android": {
-      "package": "id.ac.ugm.rsa.sipota",
+      "package": "id.ac.ugm.sv.sipota",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

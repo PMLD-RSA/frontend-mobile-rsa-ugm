@@ -1,11 +1,12 @@
 import { create } from 'zustand';
-import { NodeStatus, Tank } from '../types';
-import { fetchTanksApi } from '../services/api';
-import { updateTankThresholdApi } from '../services/api';
+import { Alert, NodeStatus, Tank } from '../types';
+import { fetchTanksApi, updateTankThresholdApi } from '../services/api';
 import { useAuthStore } from './authStore';
+import { isNewerTimestamp } from '../utils/deviceSignal';
 import { sortTanksBySeverity } from '../utils/tankMetrics';
 
 interface NodeStatusUpdate {
+  sensorNodeId?: string;
   nodeCode?: string;
   tankId?: string;
   status?: NodeStatus;
@@ -23,9 +24,16 @@ interface TankState {
     tankId: string,
     levelPercent: number | string,
     volumeLiters: number | string,
-    meta?: { distanceCm?: number | null; rssi?: number | null; recordedAt?: string }
+    meta?: {
+      sensorNodeId?: string;
+      distanceCm?: number | null;
+      rssi?: number | null;
+      isBuffered?: boolean;
+      recordedAt?: string;
+    }
   ) => void;
   updateNodeStatus: (update: NodeStatusUpdate) => void;
+  setTankActiveAlert: (tankId: string, alert: Alert | null) => void;
   updateThreshold: (
     tankId: string,
     minThresholdPercent: number,
@@ -53,16 +61,21 @@ export const useTankStore = create<TankState>((set) => ({
   },
 
   updateLevel: (tankId, levelPercent, volumeLiters, meta) => {
+    if (meta?.isBuffered) return;
     set((state) => ({
       tanks: sortTanksBySeverity(
         state.tanks.map((tank) => {
           if (tank.id !== tankId) return tank;
           const recordedAt = meta?.recordedAt || new Date().toISOString();
+          if (!isNewerTimestamp(recordedAt, tank.latestReading?.recordedAt)) {
+            return tank;
+          }
           return {
             ...tank,
             latestReading: tank.latestReading
               ? {
                   ...tank.latestReading,
+                  sensorNodeId: meta?.sensorNodeId ?? tank.latestReading.sensorNodeId ?? null,
                   levelPercent,
                   volumeLiters,
                   distanceCm: meta?.distanceCm ?? tank.latestReading.distanceCm,
@@ -72,6 +85,7 @@ export const useTankStore = create<TankState>((set) => ({
               : {
                   id: Date.now(),
                   tankId,
+                  sensorNodeId: meta?.sensorNodeId ?? null,
                   levelPercent,
                   volumeLiters,
                   distanceCm: meta?.distanceCm ?? null,
@@ -85,17 +99,27 @@ export const useTankStore = create<TankState>((set) => ({
   },
 
   updateNodeStatus: (update) => {
+    if (!update.status) return;
     set((state) => ({
       tanks: state.tanks.map((tank) => {
         if (!tank.nodes?.length) return tank;
-        const matchesTank = Boolean(update.tankId && tank.id === update.tankId);
+        if (update.tankId && tank.id !== update.tankId) return tank;
         let changed = false;
+        const targetId = update.sensorNodeId?.toLowerCase();
+        const targetCode = update.nodeCode?.toLowerCase();
         const updatedNodes = tank.nodes.map((node) => {
-          const matchesNode = Boolean(
-            update.nodeCode &&
-              node.deviceCode.toLowerCase() === update.nodeCode.toLowerCase()
+          const matchesId = Boolean(targetId && node.id.toLowerCase() === targetId);
+          const matchesCode = Boolean(
+            targetCode &&
+              (node.deviceCode.toLowerCase() === targetCode ||
+                node.id.toLowerCase() === targetCode)
           );
-          if (!matchesTank && !matchesNode) return node;
+          const matches = targetId || targetCode
+            ? matchesId || matchesCode
+            : Boolean(update.tankId && tank.id === update.tankId);
+          if (!matches || (update.lastSeen && !isNewerTimestamp(update.lastSeen, node.lastSeen, true))) {
+            return node;
+          }
           changed = true;
           return {
             ...node,
@@ -106,6 +130,14 @@ export const useTankStore = create<TankState>((set) => ({
         });
         return changed ? { ...tank, nodes: updatedNodes } : tank;
       }),
+    }));
+  },
+
+  setTankActiveAlert: (tankId, alert) => {
+    set((state) => ({
+      tanks: sortTanksBySeverity(
+        state.tanks.map((tank) => (tank.id === tankId ? { ...tank, activeAlert: alert } : tank))
+      ),
     }));
   },
 

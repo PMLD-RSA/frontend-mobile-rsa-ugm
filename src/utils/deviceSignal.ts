@@ -93,3 +93,18 @@ export function isGatewayOnline(gateway?: Gateway | null): boolean {
   if (!gateway) return false;
   return gateway.status === 'online';
 }
+
+/**
+ * Membandingkan timestamp ISO agar paket telemetry/status usang tidak menimpa data terbaru
+ */
+export function isNewerTimestamp(
+  candidate?: string | null,
+  current?: string | null,
+  allowEqual = false
+): boolean {
+  const candidateTime = Date.parse(candidate ?? '');
+  if (!Number.isFinite(candidateTime)) return !current;
+  const currentTime = Date.parse(current ?? '');
+  if (!Number.isFinite(currentTime)) return true;
+  return allowEqual ? candidateTime >= currentTime : candidateTime > currentTime;
+}

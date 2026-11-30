@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,8 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { COLORS, MOTION } from '../theme/tokens';
 
 const PROGRESS_BAR_WIDTH = 180;
+const LOGO_READY_FALLBACK_MS = 800;
+const UGM_LOGO = require('../../assets/ugm-logo.png');
 
 export interface SplashScreenProps {
   onFinish: () => void;
@@ -19,12 +21,28 @@ export interface SplashScreenProps {
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   const reducedMotion = useReducedMotion();
+  const [logoReady, setLogoReady] = useState(false);
   const containerOpacity = useRef(new Animated.Value(1)).current;
   const logoScale = useRef(new Animated.Value(reducedMotion ? 1 : 0.88)).current;
   const logoOpacity = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const loadingProgress = useRef(new Animated.Value(0)).current;
 
+  const handleLogoLoadEnd = useCallback(() => {
+    setLogoReady(true);
+  }, []);
+
+  // Pengaman agar splash tidak pernah macet apabila onLoadEnd gagal terpanggil
   useEffect(() => {
+    if (logoReady) return;
+    const fallbackTimer = setTimeout(() => {
+      setLogoReady(true);
+    }, LOGO_READY_FALLBACK_MS);
+    return () => clearTimeout(fallbackTimer);
+  }, [logoReady]);
+
+  useEffect(() => {
+    if (!logoReady) return;
+
     containerOpacity.setValue(1);
 
     let enterAnim: Animated.CompositeAnimation | null = null;
@@ -77,7 +95,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       progressAnim.stop();
       exitAnim?.stop();
     };
-  }, [containerOpacity, logoScale, logoOpacity, loadingProgress, onFinish, reducedMotion]);
+  }, [containerOpacity, logoScale, logoOpacity, loadingProgress, logoReady, onFinish, reducedMotion]);
 
   // Native-driver left-anchored progress bar (tanpa layout reflow di JS thread)
   const progressScaleX = loadingProgress.interpolate({
@@ -104,9 +122,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
         >
           <View style={styles.logoCircle}>
             <Image
-              source={require('../../assets/ugm-logo.png')}
+              source={UGM_LOGO}
               style={{ width: 86, height: 86 }}
               resizeMode="contain"
+              fadeDuration={0}
+              onLoadEnd={handleLogoLoadEnd}
               accessibilityLabel="Lambang UGM"
             />
           </View>

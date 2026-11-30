@@ -31,7 +31,7 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
 
 /**
  * Menghasilkan kata sandi darurat sementara untuk operator yang terkunci
- * Format: RSA-<4 digit acak>!
+ * Format: SV-<4 digit acak>!
  */
 export function generateTempPassword(): string {
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
@@ -40,7 +40,7 @@ export function generateTempPassword(): string {
     const idx = Math.floor(Math.random() * chars.length);
     randomPart += chars[idx];
   }
-  return `RSA-${randomPart}!`;
+  return `SV-${randomPart}!`;
 }
 
 /**

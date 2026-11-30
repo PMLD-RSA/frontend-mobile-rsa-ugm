@@ -74,4 +74,76 @@ describe('DeviceStore Suite', () => {
     useDeviceStore.getState().clearError();
     expect(useDeviceStore.getState().error).toBeNull();
   });
+
+  it('fetches devices silently without flipping isLoading', async () => {
+    mockedFetchGatewaysApi.mockResolvedValue([mockGateway]);
+    mockedFetchNodesApi.mockResolvedValue([mockNode]);
+
+    await useDeviceStore.getState().fetchDevices({ silent: true });
+
+    const state = useDeviceStore.getState();
+    expect(state.isLoading).toBe(false);
+    expect(state.gateways).toHaveLength(1);
+    expect(state.nodes).toHaveLength(1);
+  });
+
+  it('updates node status from Watchdog sensorNodeId/deviceCode even on equal lastSeen', () => {
+    useDeviceStore.setState({ nodes: [mockNode] });
+
+    useDeviceStore.getState().updateNodeStatus({
+      sensorNodeId: 'node-101',
+      nodeCode: 'STM32-ATA',
+      status: 'offline',
+      lastSeen: mockNode.lastSeen ?? undefined,
+    });
+
+    const [updated] = useDeviceStore.getState().nodes;
+    expect(updated.status).toBe('offline');
+  });
+
+  it('updates gateway status from GATEWAY_STATUS event', () => {
+    useDeviceStore.setState({ gateways: [mockGateway] });
+
+    useDeviceStore.getState().updateGatewayStatus({
+      gatewayId: 'gw-101',
+      deviceCode: 'GW-HUB-01',
+      status: 'offline',
+      lastHeartbeat: mockGateway.lastHeartbeat,
+    });
+
+    const [updated] = useDeviceStore.getState().gateways;
+    expect(updated.status).toBe('offline');
+  });
+
+  it('updates node presence on live LEVEL_UPDATE and ignores buffered packets', () => {
+    useDeviceStore.setState({
+      nodes: [{ ...mockNode, status: 'offline' }],
+    });
+
+    useDeviceStore.getState().updateNodeReading({
+      tankId: 'tank-01',
+      sensorNodeId: 'node-101',
+      levelPercent: 72,
+      volumeLiters: 7200,
+      rssi: -68,
+      isBuffered: true,
+      recordedAt: '2026-11-19T08:10:00.000Z',
+    });
+    expect(useDeviceStore.getState().nodes[0].status).toBe('offline');
+
+    useDeviceStore.getState().updateNodeReading({
+      tankId: 'tank-01',
+      sensorNodeId: 'node-101',
+      levelPercent: 74,
+      volumeLiters: 7400,
+      rssi: -65,
+      isBuffered: false,
+      recordedAt: '2026-11-19T08:12:00.000Z',
+    });
+
+    const [updated] = useDeviceStore.getState().nodes;
+    expect(updated.status).toBe('active');
+    expect(updated.lastRssi).toBe(-65);
+    expect(updated.lastSeen).toBe('2026-11-19T08:12:00.000Z');
+  });
 });

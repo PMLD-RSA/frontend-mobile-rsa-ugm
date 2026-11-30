@@ -14,7 +14,7 @@ interface MetricsOverviewProps {
 }
 
 /**
- * 2x2 KPI Grid Dashboard SI-POTA RSA UGM:
+ * 2x2 KPI Grid Dashboard SI-POTA SV UGM:
  * 1. Tangki Online   2. Peringatan Kritis
  * 3. Air Tertampung  4. Rata-rata Level Air
  */

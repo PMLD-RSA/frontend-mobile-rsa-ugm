@@ -38,7 +38,11 @@ export const DevicesScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
-    fetchDevices();
+    void fetchDevices();
+    const interval = setInterval(() => {
+      void fetchDevices({ silent: true });
+    }, 15_000);
+    return () => clearInterval(interval);
   }, [fetchDevices]);
 
   const onRefresh = useCallback(async () => {

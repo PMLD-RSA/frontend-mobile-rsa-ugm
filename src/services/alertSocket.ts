@@ -1,17 +1,20 @@
-import { Alert, NodeStatus } from '../types';
+import { Alert, GatewayStatus, NodeStatus } from '../types';
 import { ENV } from '../config/env';
 import { getAuthToken } from './secureStore';
 
 export interface WsLevelUpdatePayload {
   tankId: string;
+  sensorNodeId?: string;
   levelPercent: number;
   volumeLiters: number;
   distanceCm?: number | null;
   rssi?: number | null;
+  isBuffered?: boolean;
   recordedAt: string;
 }
 
 export interface WsNodeStatusPayload {
+  sensorNodeId?: string;
   nodeCode?: string;
   tankId?: string;
   status?: NodeStatus;
@@ -19,22 +22,31 @@ export interface WsNodeStatusPayload {
   lastSeen?: string;
 }
 
-type AlertSocketEvent =
+export interface WsGatewayStatusPayload {
+  gatewayId?: string;
+  deviceCode?: string;
+  status?: GatewayStatus;
+  lastHeartbeat?: string | null;
+}
+
+export type AlertSocketEvent =
   | { type: 'ALERT_TRIGGERED'; data: Alert }
-  | { type: 'ALERT_RESOLVED'; data: { id: number } }
+  | { type: 'ALERT_RESOLVED'; data: { id: number; tankId?: string } }
   | { type: 'LEVEL_UPDATE'; data: WsLevelUpdatePayload }
-  | { type: 'NODE_STATUS'; data: WsNodeStatusPayload };
+  | { type: 'NODE_STATUS'; data: WsNodeStatusPayload }
+  | { type: 'GATEWAY_STATUS'; data: WsGatewayStatusPayload };
 
 interface AlertSocketHandlers {
   token?: string | null;
   onAlert: (alert: Alert) => void;
-  onResolved?: (alertId: number) => void;
+  onResolved?: (alertId: number, tankId?: string) => void;
   onLevelUpdate?: (update: WsLevelUpdatePayload) => void;
   onNodeStatus?: (update: WsNodeStatusPayload) => void;
+  onGatewayStatus?: (update: WsGatewayStatusPayload) => void;
   onError?: () => void;
 }
 
-function parseEvent(rawMessage: string): AlertSocketEvent | null {
+export function parseAlertSocketEvent(rawMessage: string): AlertSocketEvent | null {
   try {
     const parsed: unknown = JSON.parse(rawMessage);
     if (typeof parsed !== 'object' || parsed === null) return null;
@@ -60,16 +72,27 @@ function parseEvent(rawMessage: string): AlertSocketEvent | null {
 
     if (event.type === 'ALERT_RESOLVED') {
       const id = Number(data.id);
-      return Number.isFinite(id) ? { type: 'ALERT_RESOLVED', data: { id } } : null;
+      const rawTankId = data.tankId ?? data.tank_id;
+      return Number.isFinite(id)
+        ? {
+            type: 'ALERT_RESOLVED',
+            data: {
+              id,
+              tankId: rawTankId != null ? String(rawTankId) : undefined,
+            },
+          }
+        : null;
     }
 
     if (event.type === 'LEVEL_UPDATE') {
       const tankId = String(data.tank_id ?? data.tankId ?? '');
       if (!tankId) return null;
+      const rawSensorNodeId = data.sensor_node_id ?? data.sensorNodeId;
       return {
         type: 'LEVEL_UPDATE',
         data: {
           tankId,
+          sensorNodeId: rawSensorNodeId != null ? String(rawSensorNodeId) : undefined,
           levelPercent: Number(data.level_percent ?? data.levelPercent ?? 0),
           volumeLiters: Number(data.volume_liters ?? data.volumeLiters ?? 0),
           distanceCm:
@@ -79,29 +102,56 @@ function parseEvent(rawMessage: string): AlertSocketEvent | null {
               ? Number(data.raw_value)
               : null,
           rssi: data.rssi != null ? Number(data.rssi) : null,
+          isBuffered: Boolean(data.is_buffered ?? data.isBuffered),
           recordedAt: String(data.timestamp ?? data.recordedAt ?? event.timestamp ?? new Date().toISOString()),
         },
       };
     }
 
     if (event.type === 'NODE_STATUS') {
-      const rawStatus = String(data.status ?? '').toLowerCase();
+      const rawStatus = String(data.status ?? '').trim().toLowerCase();
       const status: NodeStatus | undefined =
         rawStatus === 'online' || rawStatus === 'active'
           ? 'active'
-          : rawStatus === 'offline'
+          : rawStatus === 'offline' || rawStatus === 'inactive'
           ? 'offline'
           : rawStatus === 'error'
           ? 'error'
           : undefined;
+      const rawSensorNodeId = data.sensor_node_id ?? data.sensorNodeId;
+      const rawNodeCode = data.device_code ?? data.deviceCode ?? data.node_code ?? data.nodeCode;
+      const rawTankId = data.tank_id ?? data.tankId;
       return {
         type: 'NODE_STATUS',
         data: {
-          nodeCode: (data.node_code ?? data.nodeCode) as string | undefined,
-          tankId: (data.tank_id ?? data.tankId) as string | undefined,
+          sensorNodeId: rawSensorNodeId != null ? String(rawSensorNodeId) : undefined,
+          nodeCode: rawNodeCode != null ? String(rawNodeCode) : undefined,
+          tankId: rawTankId != null ? String(rawTankId) : undefined,
           status,
           rssi: data.rssi != null ? Number(data.rssi) : null,
           lastSeen: String(data.last_seen ?? data.lastSeen ?? data.timestamp ?? event.timestamp ?? new Date().toISOString()),
+        },
+      };
+    }
+
+    if (event.type === 'GATEWAY_STATUS') {
+      const rawStatus = String(data.status ?? '').trim().toLowerCase();
+      const status: GatewayStatus | undefined =
+        rawStatus === 'online' || rawStatus === 'active'
+          ? 'online'
+          : rawStatus === 'offline' || rawStatus === 'inactive'
+          ? 'offline'
+          : undefined;
+      const rawGatewayId = data.gateway_id ?? data.gatewayId;
+      const rawDeviceCode = data.device_code ?? data.deviceCode;
+      const rawLastHeartbeat = data.last_heartbeat ?? data.lastHeartbeat;
+      return {
+        type: 'GATEWAY_STATUS',
+        data: {
+          gatewayId: rawGatewayId != null ? String(rawGatewayId) : undefined,
+          deviceCode: rawDeviceCode != null ? String(rawDeviceCode) : undefined,
+          status,
+          lastHeartbeat: rawLastHeartbeat != null ? String(rawLastHeartbeat) : null,
         },
       };
     }
@@ -133,12 +183,13 @@ export function connectAlertSocket(handlers: AlertSocketHandlers): () => void {
     };
 
     socket.onmessage = (event) => {
-      const parsed = parseEvent(String(event.data));
+      const parsed = parseAlertSocketEvent(String(event.data));
       if (!parsed) return;
       if (parsed.type === 'ALERT_TRIGGERED') handlers.onAlert(parsed.data);
-      if (parsed.type === 'ALERT_RESOLVED') handlers.onResolved?.(parsed.data.id);
+      if (parsed.type === 'ALERT_RESOLVED') handlers.onResolved?.(parsed.data.id, parsed.data.tankId);
       if (parsed.type === 'LEVEL_UPDATE') handlers.onLevelUpdate?.(parsed.data);
       if (parsed.type === 'NODE_STATUS') handlers.onNodeStatus?.(parsed.data);
+      if (parsed.type === 'GATEWAY_STATUS') handlers.onGatewayStatus?.(parsed.data);
     };
 
     socket.onerror = () => handlers.onError?.();

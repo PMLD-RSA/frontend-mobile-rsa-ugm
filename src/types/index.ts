@@ -1,5 +1,5 @@
 /**
- * Tipe Data Resmi Frontend Mobile (SI-POTA RSA UGM)
+ * Tipe Data Resmi Frontend Mobile (SI-POTA SV UGM)
  * Selaras dengan Skema Backend Core VPS & Web BFF
  */
 

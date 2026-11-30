@@ -6,6 +6,30 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan
 penomoran versi mengikuti [SemVer](https://semver.org/lang/id/).
 
 ---
+## [1.1.0] — 2026-11-30
+
+
+### ✨ Fitur Baru
+
+- **mobile:** Sync realtime watchdog/device presence, alert cards, and SV UGM branding with web
+
+
+### 📝 Dokumentasi
+
+- **release:** Document Android keystore secrets, CI APK build, and EAS profiles
+
+
+### 📦 Internal & CI
+
+- **android:** Add eas.json APK profiles and cleartext traffic config for campus VPS
+- **release:** Auto-build and attach Android APK to GitHub Releases
+- **deps:** Update expo to ~58.1.0 for expo-doctor CI compatibility
+
+
+### 🛠️ Perbaikan Bug
+
+- **splash:** Optimize UGM logo PNG and wait for image load before splash redirect
+- **auth:** Restore saved session on startup and reset screen/stores across role switches
 ## [1.0.0] — 2026-11-26
 
 
